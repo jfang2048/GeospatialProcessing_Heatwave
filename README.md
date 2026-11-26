@@ -13,30 +13,86 @@ python -m pip install -e .
 jupyter lab notebooks/00_fixture.ipynb
 ```
 
-The example uses a tiny grid included with the repository. For the Milan case, use your CDS token to get the data, or get `baseline.nc` and `target.nc` from a teammate. Follow the case guide to turn those inputs into `events.nc`, `footprints.nc` and `footprints.csv`. Run `python -m heatwave.report` to save the case figures in `reports/milan/`. [CDS token](docs/cds-setup.md) · [Get the data](docs/data.md) · [Run the Milan case](docs/workflow.md)
+The notebook uses the included synthetic data. For the real case, see [CDS setup](docs/cds-setup.md), [data access and sharing](docs/data.md) and [case commands](docs/workflow.md). Run `python -m pytest -q` for the offline tests.
 
-## Where to look
+## Call flow
 
-```text
-src/heatwave/
-  ingest/arco.py          Get hourly temperatures and write daily Celsius inputs
-  events/detect.py        Calculate thresholds and mark heatwave days
-  footprints/summarize.py Label connected areas and write the daily summary
-  report.py               Draw temperature, area and footprint figures
-data/
-  examples/               Sample data included in the repository
-  raw/cds/                Original CDS downloads
-  processed/milan/        baseline.nc, target.nc, events.nc and footprint results
-tests/
-  unit/                   Tests you can run offline
-  real/                   Tests that use the CDS pilot or full Milan results
-notebooks/                Worked example, seven-day pilot and Milan case
-reports/                  Executed notebooks and figures
-docs/                     Setup, commands, file formats and map notes
+```mermaid
+flowchart TD
+    A["Ingest · heatwave.ingest.arco"] -->|"baseline.nc + target.nc"| B["Detect heatwaves · heatwave.events.detect"]
+    B -->|"events.nc"| C["Summarize footprints · heatwave.footprints.summarize"]
+    C -->|"footprints.nc + footprints.csv"| D["Plot results · heatwave.report"]
 ```
 
-Run `python -m pytest -q` for the offline tests. The case guide shows how to check your own stage and fixes for common errors. For development, use the file guide to see what each module reads and writes. [Cases and troubleshooting](docs/workflow.md) · [File formats](docs/v1.md) · [Study grid and maps](docs/geography.md) · [Team roles and releases](AGENTS.md)
+The report also reads `target.nc` and `events.nc`. Case data goes in `data/processed/milan/` and figures go in `reports/milan/`.
 
-## Use from Python
+## Repository tree
 
-Import the stage you need. For example, `heatwave.events.detect.detect_events(baseline, target)` takes two xarray datasets and returns the event layers as a dataset. Install `.[report]` to use `heatwave.report.figures(run_dir)` and get Matplotlib figures from a completed run. [File formats](docs/v1.md)
+```text
+.
+├── .gitignore                         # Excludes local data, outputs and build files.
+├── AGENTS.md                          # Team ownership and contribution rules.
+├── environment.yml                    # Conda dependencies.
+├── LICENSE                            # GNU GPL v3 licence.
+├── pyproject.toml                     # Package metadata, dependencies and pytest settings.
+├── README.md                          # Project overview, quick start and file guide.
+├── .github/
+│   ├── pull_request_template.md       # Pull request checklist.
+│   ├── scripts/
+│   │   └── check_publication.py       # Checks outgoing commit identities and tracked paths.
+│   └── workflows/
+│       └── tests.yml                  # Runs automated tests on GitHub.
+├── data/
+│   └── examples/
+│       ├── pilot_milan_cell.csv       # Seven ERA5-Land daily maxima at one Milan grid cell.
+│       └── synthetic/
+│           ├── baseline_fixture.nc    # Synthetic reference temperatures.
+│           ├── events_fixture.nc      # Expected synthetic heatwave layers and flags.
+│           ├── target_fixture.nc      # Synthetic temperatures with hot spells and missing data.
+│           └── worked_example.csv     # Expected heatwave flags and footprint IDs.
+├── docs/
+│   ├── cds-setup.md                   # CDS token and environment setup.
+│   ├── data.md                        # How to get and share Milan inputs.
+│   ├── geography.md                   # Study area and how to read the figures.
+│   ├── v1.md                          # File formats, fields and units between stages.
+│   └── workflow.md                    # Milan commands, tests and troubleshooting.
+├── notebooks/
+│   ├── 00_fixture.ipynb               # Walks through the synthetic example.
+│   ├── 00_pilot.ipynb                 # Maps the seven-day CDS pilot.
+│   └── 01_case.ipynb                  # Shows the Milan case figures.
+├── src/
+│   └── heatwave/
+│       ├── __init__.py                # Initializes the heatwave package.
+│       ├── _handoff.py                # Checks shared NetCDF fields and stages output files.
+│       ├── report.py                  # Plots temperatures, affected area and footprints.
+│       ├── events/
+│       │   ├── __init__.py            # Initializes the events package.
+│       │   └── detect.py              # Calculates thresholds and flags heatwave days.
+│       ├── footprints/
+│       │   ├── __init__.py            # Initializes the footprints package.
+│       │   └── summarize.py           # Labels connected hot cells and summarizes their area.
+│       └── ingest/
+│           ├── __init__.py            # Initializes the ingest package.
+│           ├── arco.py                # Converts hourly ARCO temperatures to daily maxima.
+│           ├── cache.py               # Finds cached CDS files and opens NetCDFs in ZIPs.
+│           ├── check.py               # Validates Milan inputs and compares them with the CDS pilot.
+│           ├── download.py            # Downloads CDS data or imports a browser download.
+│           ├── normalize.py           # Converts cached CDS data into standard input files.
+│           ├── provider.py            # Converts CDS fields into a standard Celsius dataset.
+│           └── requests.py            # Defines Milan bounds, dates and CDS request parameters.
+└── tests/
+    ├── build_fixtures.py              # Rebuilds the synthetic examples.
+    ├── real/
+    │   ├── conftest.py                # Locates Milan data for integration tests.
+    │   ├── test_case.py               # Recomputes and validates the full Milan case.
+    │   ├── test_pilot.py              # Compares the CDS pilot with the sample CSV.
+    │   └── test_raw_handoff.py        # Compares normalized temperatures with raw CDS files.
+    └── unit/
+        ├── test_arco.py               # Tests hourly-to-daily aggregation.
+        ├── test_download.py           # Tests requests, cache reuse and downloads.
+        ├── test_events.py             # Tests heatwave detection on synthetic data.
+        ├── test_footprints.py         # Tests footprint labels and area totals.
+        ├── test_ingest_check.py       # Tests whether the input checker catches missing dates.
+        ├── test_normalize.py          # Tests conversion of cached CDS files.
+        └── test_report.py             # Tests plot inputs and image exports.
+```
