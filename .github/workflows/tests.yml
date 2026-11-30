@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install '.[test,report]'
+      - run: python -m pip install '.[test,report,interactive]'
       - run: python -m pytest -q
 
   real-case:
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install '.[test,arco,report]' 'nbconvert>=7,<8' ipykernel
+      - run: python -m pip install '.[test,arco,report,interactive]' 'nbconvert>=7,<8' ipykernel
       - name: Read and aggregate ERA5-Land hourly temperatures
         env:
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}

@@ -1,0 +1,4 @@
+# Build the documentation site with: python -m pip install -r docs/requirements.txt && mkdocs serve
+mkdocs-material>=9.6,<10
+mkdocstrings[python]>=0.29
+ruff  # formats API signatures

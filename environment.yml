@@ -8,6 +8,8 @@ dependencies:
   - scipy=1.15
   - netcdf4=1.7
   - matplotlib=3.10
+  - "plotly>=6.1"
+  - "ipywidgets>=8"
   - cdsapi=0.7
   - "zarr>=3.1,<4"
   - fsspec

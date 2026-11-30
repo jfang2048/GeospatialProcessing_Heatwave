@@ -1,0 +1,45 @@
+{% extends "main.html" %}
+
+{% set start = 'getting-started/' if config.use_directory_urls else 'getting-started.html' %}
+{% set example = 'worked-example/' if config.use_directory_urls else 'worked-example.html' %}
+{% set api = 'api/' if config.use_directory_urls else 'api/index.html' %}
+
+{% block tabs %}
+  {{ super() }}
+  <section class="hw-hero">
+    <div class="md-grid hw-hero__inner">
+      <div class="md-typeset hw-hero__text">
+        <p class="hw-meta">ERA5-Land · Milan · June–August 2022</p>
+        <h1>Where the heat <em>stayed</em>, mapped day by day.</h1>
+        <p class="hw-lead">
+          <code>heatwave</code> compares each cell's daily maximum with its own 1991–2020
+          threshold, keeps runs of three or more hot days, and joins neighbouring hot
+          cells into daily footprints measured in km².
+        </p>
+        <div class="hw-hero__actions">
+          <a href="{{ start | url }}" class="md-button md-button--primary">Get started</a>
+          <a href="{{ example | url }}" class="md-button">Interactive example</a>
+          <a href="{{ api | url }}" class="hw-textlink">API reference →</a>
+        </div>
+      </div>
+      <figure class="hw-hero__figure">
+        {% include "partials/hero-grid.svg" %}
+        <figcaption>
+          <span class="hw-fig">Fig. 1</span>
+          Illustration on the 9 × 15 Milan grid at 0.1°. Shaded cells are heatwave days,
+          outlines are footprints, and areas use the library's spherical cell formula.
+        </figcaption>
+      </figure>
+    </div>
+    <dl class="md-grid hw-facts">
+      <div><dt>Threshold</dt><dd>P90 of a 15-day calendar window</dd></div>
+      <div><dt>Reference</dt><dd>30 summers, 1991–2020</dd></div>
+      <div><dt>Heatwave day</dt><dd>≥ 3 consecutive days &gt; P90</dd></div>
+      <div><dt>Footprint</dt><dd>4-connected, R = 6371.0088 km</dd></div>
+    </dl>
+  </section>
+{% endblock %}
+
+{% block content %}
+  {{ page.content }}
+{% endblock %}
