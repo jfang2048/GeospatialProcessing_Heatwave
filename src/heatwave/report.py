@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from dataclasses import dataclass
 from datetime import UTC
 from pathlib import Path
 
@@ -136,8 +137,27 @@ def _peak(ids, area, coverage, source):
     return fig
 
 
-def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2):
-    """Read a v1 case and return named figures for the selected grid cell and full area."""
+@dataclass(frozen=True)
+class Case:
+    """Checked report inputs shared by the static and interactive figures."""
+
+    events: xr.Dataset
+    ids: xr.DataArray
+    area: np.ndarray
+    coverage: np.ndarray
+    source: str
+
+    @property
+    def dates(self):
+        return self.events.time.values
+
+
+def load_case(run_dir=DEFAULT_CASE):
+    """Read a v1 case, check that its files belong together and return daily totals.
+
+    The area is the observed footprint area in km² for each day. Days without any
+    known cell are NaN, so plots show a gap rather than a false zero.
+    """
     run_dir = Path(run_dir)
     target = xr.load_dataset(run_dir / "target.nc")
     events = xr.load_dataset(run_dir / "events.nc")
@@ -150,10 +170,16 @@ def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2):
     if not np.array_equal(np.sign(ids.values), flag.values):
         raise ValueError("Footprint labels disagree with heatwave flags.")
     area, coverage = _daily_area(flag, labels, run_dir / "footprints.csv")
+    return Case(events, ids, area, coverage, target.attrs["source"])
+
+
+def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2):
+    """Read a v1 case and return named figures for the selected grid cell and full area."""
+    case = load_case(run_dir)
     return {
-        "temperature": _temperature(events, latitude, longitude),
-        "area": _area(flag.time.values, area, coverage),
-        "footprints": _peak(ids, area, coverage, target.attrs["source"]),
+        "temperature": _temperature(case.events, latitude, longitude),
+        "area": _area(case.dates, case.area, case.coverage),
+        "footprints": _peak(case.ids, case.area, case.coverage, case.source),
     }
 
 

@@ -1,0 +1,137 @@
+site_name: Heatwave
+site_description: Daily heatwave footprints on ERA5-Land temperature grids, from hourly data to mapped areas.
+site_url: https://jfang2048.github.io/GeospatialProcessing_Heatwave/
+repo_url: https://github.com/jfang2048/GeospatialProcessing_Heatwave
+repo_name: GeospatialProcessing_Heatwave
+edit_uri: edit/main/docs/
+copyright: Heatwave · GNU GPL v3 · ERA5-Land data from Copernicus C3S/ECMWF
+
+docs_dir: docs
+exclude_docs: |
+  requirements.txt
+
+theme:
+  name: material
+  custom_dir: docs_theme/overrides
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: Geist
+    code: IBM Plex Mono
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Follow the system theme
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - navigation.instant.progress
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - stylesheets/heatwave.css
+extra_javascript:
+  - javascripts/worked-example.js
+
+hooks:
+  - docs_theme/hooks.py
+
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_source: true
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_if_no_docstring: true
+            members_order: source
+            filters: ["!^_", "!^main$"]
+            heading_level: 2
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/jfang2048/GeospatialProcessing_Heatwave
+
+nav:
+  - Home: index.md
+  - Guide:
+      - Get started: getting-started.md
+      - How it works: how-it-works.md
+      - Worked example: worked-example.md
+      - Run the Milan case: workflow.md
+      - Get the Milan data: data.md
+      - CDS token setup: cds-setup.md
+      - Grid and figures: geography.md
+  - File guide (v1): v1.md
+  - API reference:
+      - api/index.md
+      - Ingest: api/ingest.md
+      - Events: api/events.md
+      - Footprints: api/footprints.md
+      - Report: api/report.md
+      - Shared handoff: api/handoff.md
