@@ -23,7 +23,7 @@ git config --local user.name FJ
 git config --local user.email fj@project.invalid
 ```
 
-Keep full names, personal addresses and paths, CDS credentials, private links, raw downloads and run outputs in local or team storage. Use the team folder for the two input NetCDFs and `reports/` for executed notebooks. Cite data sources in public examples.
+Keep full names, personal addresses and paths, CDS credentials, private links, raw downloads and run outputs in local or team storage. The finished case in `data/examples/milan/` and the executed `notebooks/01_case.ipynb` are the only run outputs in Git, so that a fresh clone can show and test the results. Use `reports/` for other executed notebooks. Cite data sources in public examples.
 
 ```bash
 git fetch origin

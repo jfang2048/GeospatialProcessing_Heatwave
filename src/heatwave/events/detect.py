@@ -9,7 +9,7 @@ import sys
 import numpy as np
 import xarray as xr
 
-from heatwave._handoff import publish_outputs, validate_grid
+from heatwave._handoff import add_crs, publish_outputs, validate_grid
 
 
 DIMENSIONS = ("time", "lat", "lon")
@@ -83,7 +83,7 @@ def detect_events(baseline, target):
     thresholds, reference_years = summer_thresholds(baseline, len(dates))
     tx = summer.values
     temperatures = {"units": "degC"}
-    return xr.Dataset(
+    return add_crs(xr.Dataset(
         {
             "tx_c": (DIMENSIONS, tx, temperatures),
             "p90_c": (DIMENSIONS, thresholds, temperatures),
@@ -97,7 +97,7 @@ def detect_events(baseline, target):
             "percentile": 90, "window_days": 2 * WINDOW_RADIUS + 1,
             "minimum_reference_coverage": MIN_COVERAGE, "min_run_days": MIN_RUN,
         },
-    )
+    ))
 
 
 def run(baseline_path, target_path, output_path):

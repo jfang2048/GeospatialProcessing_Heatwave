@@ -46,6 +46,7 @@ The report also reads `target.nc` and `events.nc`. Case data goes in `data/proce
 │       └── tests.yml                  # Runs automated tests on GitHub.
 ├── data/
 │   └── examples/
+│       ├── milan/                     # Finished Milan case, inputs and results.
 │       ├── pilot_milan_cell.csv       # Seven ERA5-Land daily maxima at one Milan grid cell.
 │       └── synthetic/
 │           ├── baseline_fixture.nc    # Synthetic reference temperatures.

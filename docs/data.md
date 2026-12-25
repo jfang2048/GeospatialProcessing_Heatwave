@@ -2,6 +2,16 @@
 
 FJ runs the command below and shares the two NetCDF files. If a teammate has already sent you both files, put them in `data/processed/milan/` and start at Events in the [case guide](workflow.md).
 
+## Use the finished case
+
+The repository includes the finished Milan case in `data/examples/milan/`. It holds both inputs, `events.nc`, `footprints.nc` and `footprints.csv`, so you can open the [case notebook](../notebooks/01_case.ipynb) and run the acceptance tests without a CDS token.
+
+```bash
+HEATWAVE_RUN_DIR=data/examples/milan python -m pytest -q tests/real/test_case.py
+```
+
+The temperatures come from the [ERA5-Land hourly time-series dataset](https://doi.org/10.24381/ee82e357) of the Copernicus Climate Change Service (C3S), under its CC-BY licence. This project took the daily maximum of the hourly values and converted it to Celsius.
+
 ## Get the full case with ARCO
 
 From the repository root, activate the project environment and set up your [CDS token](cds-setup.md).

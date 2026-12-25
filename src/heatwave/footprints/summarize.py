@@ -9,7 +9,7 @@ import numpy as np
 from scipy import ndimage
 import xarray as xr
 
-from heatwave._handoff import publish_outputs, validate_grid
+from heatwave._handoff import add_crs, publish_outputs, validate_grid
 
 
 EARTH_RADIUS_KM = 6371.0088
@@ -91,7 +91,7 @@ def label_summer(events):
         coords={name: events.coords[name] for name in DIMS},
         attrs={"contract_version": "1", "connectivity": 4, "earth_radius_km": EARTH_RADIUS_KM},
     )
-    return labels, rows
+    return add_crs(labels), rows
 
 
 def summarize(events_path, labels_path, summary_path):

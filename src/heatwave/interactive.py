@@ -14,7 +14,7 @@ import plotly.io as pio
 from plotly.subplots import make_subplots
 
 from heatwave.footprints.summarize import cell_edges
-from heatwave.report import DEFAULT_CASE, DEFAULT_OUTPUT, load_case
+from heatwave.report import DEFAULT_CASE, DEFAULT_OUTPUT, _outline, load_case
 
 # Heat ramp shared by the docs site, the notebook and the exported pages.
 INK = "#1f2430"
@@ -135,24 +135,6 @@ def area(case):
     fig.update_yaxes(title_text="Area (km²)", rangemode="tozero", row=1, col=1)
     fig.update_yaxes(title_text="Known (%)", range=[-5, 105], tickvals=[0, 50, 100], row=2, col=1)
     return fig
-
-
-def _outline(layer, lon_edges, lat_edges):
-    """Line segments on every cell edge that separates a footprint from anything else."""
-    xs, ys = [], []
-    rows, cols = layer.shape
-    for y, x in np.argwhere(layer > 0):
-        here = layer[y, x]
-        for dy, dx, segment in (
-            (-1, 0, ((x, y), (x + 1, y))), (1, 0, ((x, y + 1), (x + 1, y + 1))),
-            (0, -1, ((x, y), (x, y + 1))), (0, 1, ((x + 1, y), (x + 1, y + 1))),
-        ):
-            ny, nx = y + dy, x + dx
-            if not (0 <= ny < rows and 0 <= nx < cols) or layer[ny, nx] != here:
-                (x0, y0), (x1, y1) = segment
-                xs += [lon_edges[x0], lon_edges[x1], None]
-                ys += [lat_edges[y0], lat_edges[y1], None]
-    return xs, ys
 
 
 def _labels(layer, lon, lat):

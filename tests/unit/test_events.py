@@ -18,6 +18,7 @@ def test_events_matches_hand_labelled_fixture(tmp_path):
     with xr.open_dataset(result) as actual, xr.open_dataset(EXAMPLES / "events_fixture.nc") as expected:
         for name in ("tx_c", "p90_c", "excess_c", "heatwave_flag"):
             xr.testing.assert_allclose(actual[name], expected[name])
+            assert actual[name].attrs["grid_mapping"] == "crs"
 
 
 def test_events_uses_the_full_reference_window_and_requires_405_samples():

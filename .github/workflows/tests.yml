@@ -24,6 +24,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install '.[test,report,interactive]'
       - run: python -m pytest -q
+      - name: Verify the Milan case that comes with the repository
+        env:
+          HEATWAVE_RUN_DIR: data/examples/milan
+        run: python -m pytest -q tests/real/test_case.py
 
   real-case:
     if: github.event_name == 'workflow_dispatch' && inputs.verify_real && github.ref == 'refs/heads/main'

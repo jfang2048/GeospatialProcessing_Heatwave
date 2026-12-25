@@ -21,6 +21,8 @@ def test_footprints_matches_hand_labelled_cells_and_summary(tmp_path):
         for row in csv.DictReader(source):
             cell = cube.footprint_id.sel(time=row["date"], lat=float(row["lat"]), lon=float(row["lon"]))
             assert cell.item() == int(row["footprint_id"])
+        assert cube.footprint_id.attrs["grid_mapping"] == "crs"
+        assert cube.crs.attrs["grid_mapping_name"] == "latitude_longitude"
     with summary.open() as source:
         rows = list(csv.DictReader(source))
     assert len(rows) == 6
@@ -124,7 +126,8 @@ def test_a_season_without_heatwaves_writes_only_the_header(tmp_path):
     [
         (lambda ds: ds.isel(time=slice(1, None)), "92 consecutive days"),
         (lambda ds: ds.assign_attrs(min_run_days=2), "min_run_days"),
-        (lambda ds: ds.assign(excess_c=ds.excess_c + 1), "excess_c disagrees"),
+        # Older xarray drops attributes in arithmetic, so restore the unit explicitly.
+        (lambda ds: ds.assign(excess_c=(ds.excess_c + 1).assign_attrs(units="degC")), "excess_c disagrees"),
         (lambda ds: ds.assign(heatwave_flag=ds.heatwave_flag.where(ds.time.dt.day != 1, 2)),
          "codes -1, 0 and 1"),
         (lambda ds: ds.assign(heatwave_flag=ds.heatwave_flag.where(ds.time.dt.day != 1, -1)),

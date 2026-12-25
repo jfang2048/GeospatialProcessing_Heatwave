@@ -27,3 +27,9 @@ namespaces = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "nbconvert>=7.18.0",
+]

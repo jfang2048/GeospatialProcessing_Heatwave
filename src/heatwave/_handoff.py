@@ -6,6 +6,29 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+import xarray as xr
+
+
+# EPSG:4326 as WKT, so GDAL, QGIS and rioxarray can place the grid.
+WGS84_WKT = (
+    'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,'
+    'AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,'
+    'AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],'
+    'AUTHORITY["EPSG","4326"]]'
+)
+
+
+def add_crs(ds):
+    """Return the dataset with a CF grid mapping that declares WGS 84 for its gridded fields."""
+    ds = ds.copy()
+    for name in ds.data_vars:
+        if ds[name].dims[-2:] == ("lat", "lon"):
+            ds[name].attrs["grid_mapping"] = "crs"
+    ds["crs"] = xr.DataArray(np.int32(0), attrs={
+        "grid_mapping_name": "latitude_longitude", "longitude_of_prime_meridian": 0.0,
+        "semi_major_axis": 6378137.0, "inverse_flattening": 298.257223563, "crs_wkt": WGS84_WKT,
+    })
+    return ds
 
 
 def validate_grid(ds):

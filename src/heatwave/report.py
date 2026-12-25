@@ -11,7 +11,6 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
-from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 
 from heatwave._handoff import validate_grid
@@ -86,8 +85,27 @@ def _area(dates, area, coverage):
     return fig
 
 
-def _peak(ids, area, coverage, source):
-    fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+def _outline(layer, lon_edges, lat_edges):
+    """Line segments on every cell edge that separates a footprint from anything else."""
+    xs, ys = [], []
+    rows, cols = layer.shape
+    for y, x in np.argwhere(layer > 0):
+        here = layer[y, x]
+        for dy, dx, segment in (
+            (-1, 0, ((x, y), (x + 1, y))), (1, 0, ((x, y + 1), (x + 1, y + 1))),
+            (0, -1, ((x, y), (x, y + 1))), (0, 1, ((x + 1, y), (x + 1, y + 1))),
+        ):
+            ny, nx = y + dy, x + dx
+            if not (0 <= ny < rows and 0 <= nx < cols) or layer[ny, nx] != here:
+                (x0, y0), (x1, y1) = segment
+                xs += [lon_edges[x0], lon_edges[x1], None]
+                ys += [lat_edges[y0], lat_edges[y1], None]
+    return xs, ys
+
+
+def _peak(events, ids, area, coverage, source):
+    """Map the temperature excess on the peak day and outline each footprint."""
+    fig, ax = plt.subplots(figsize=(7, 5), layout="constrained")
     positive = area > 0
     if not positive.any():
         message = "No qualifying cells on observed days." if coverage.any() else "All cells are unknown."
@@ -100,16 +118,18 @@ def _peak(ids, area, coverage, source):
     peak = int(np.nanargmax(area))
     layer = ids.isel(time=peak).values
     components = np.unique(layer[layer > 0])
-    # Map possibly sparse label values to consecutive colour slots.
-    categories = np.searchsorted(np.r_[-1, 0, components], layer)
-    palette = plt.get_cmap("tab20")
-    colours = ["#64696f", "#f1f3f4", *(palette(i % 20) for i in range(len(components)))]
-    cmap = ListedColormap(colours)
-    ax.pcolormesh(
-        cell_edges(ids.lon.values), cell_edges(ids.lat.values), categories,
-        cmap=cmap, norm=BoundaryNorm(np.arange(cmap.N + 1) - 0.5, cmap.N), shading="flat",
+    lon_edges, lat_edges = cell_edges(ids.lon.values), cell_edges(ids.lat.values)
+    day_events = events.isel(time=peak)
+    excess = np.ma.masked_where(layer == -1, day_events.tx_c.values - day_events.p90_c.values)
+    # Centre the colours on zero, where a cell is exactly at its own threshold.
+    limit = max(float(np.abs(excess).max()), 0.5)
+    ax.set_facecolor("#64696f")
+    mesh = ax.pcolormesh(
+        lon_edges, lat_edges, excess, cmap="RdBu_r", vmin=-limit, vmax=limit, shading="flat",
         edgecolors=(1, 1, 1, 0.35), linewidth=0.25,
     )
+    fig.colorbar(mesh, ax=ax, label="Excess over local P90 (°C)")
+    ax.plot(*_outline(layer, lon_edges, lat_edges), color="#1f2430", linewidth=1.8, clip_on=False)
     for component in components:
         cells = np.argwhere(layer == component)
         distance = ((cells - cells.mean(axis=0)) ** 2).sum(axis=1)
@@ -127,11 +147,11 @@ def _peak(ids, area, coverage, source):
     )
     ax.legend(
         handles=[
-            Patch(color=colours[0], label="Unknown"),
-            Patch(color=colours[1], label="Background"),
-            Patch(facecolor=colours[2], label=f"Footprints ({count}/{layer.size} cells)"),
+            Patch(color="#64696f", label="Unknown"),
+            Patch(facecolor="none", edgecolor="#1f2430", linewidth=1.8,
+                  label=f"Footprints ({count}/{layer.size} cells)"),
         ],
-        loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, frameon=False,
+        loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, frameon=False,
     )
     fig.suptitle(f"Peak daily footprints · {source}", fontsize=11, wrap=True)
     return fig
@@ -179,7 +199,7 @@ def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2):
     return {
         "temperature": _temperature(case.events, latitude, longitude),
         "area": _area(case.dates, case.area, case.coverage),
-        "footprints": _peak(case.ids, case.area, case.coverage, case.source),
+        "footprints": _peak(case.events, case.ids, case.area, case.coverage, case.source),
     }
 
 

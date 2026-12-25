@@ -31,7 +31,12 @@ def test_figures_plot_observed_area_and_choose_earliest_peak(report_case):
         coords = mesh.get_coordinates()
         np.testing.assert_allclose(coords[0, 0], [9.15, 45.45])
         np.testing.assert_allclose(coords[-1, -1], [9.35, 45.65])
-        np.testing.assert_array_equal(mesh.get_array().ravel(), [2, 0, 1, 1])
+        # Excess over P90: the footprint cell is 4 °C above, the unknown cell is masked.
+        excess = mesh.get_array()
+        np.testing.assert_array_equal(np.ma.getmaskarray(excess).ravel(), [False, True, False, False])
+        np.testing.assert_allclose(excess.compressed(), [4, -2, -2])
+        # One isolated footprint cell is outlined by four segments.
+        assert np.isfinite(peak.lines[0].get_xdata().astype(float)).sum() == 8
     finally:
         for figure in plots.values():
             plt.close(figure)
