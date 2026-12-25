@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy import ndimage
 import xarray as xr
+from numpy.typing import ArrayLike
+from scipy import ndimage
 
 from heatwave._handoff import add_crs, publish_outputs, validate_grid
-
 
 EARTH_RADIUS_KM = 6371.0088
 DIMS = ("time", "lat", "lon")
@@ -63,11 +63,25 @@ def cell_edges(centres):
     return np.r_[values[0] - half_steps[0], values[:-1] + half_steps, values[-1] + half_steps[-1]]
 
 
+def cell_areas_km2(lat: ArrayLike, lon: ArrayLike, radius_km: float = EARTH_RADIUS_KM) -> np.ndarray:
+    """Calculate the spherical surface area of each grid cell.
+
+    Args:
+        lat: Increasing latitude centres in degrees north.
+        lon: Increasing longitude centres in degrees east.
+        radius_km: Radius of the spherical Earth in kilometres.
+
+    Returns:
+        A (lat, lon) array of cell areas in square kilometres.
+    """
+    lat_edges = np.deg2rad(cell_edges(lat))
+    lon_edges = np.deg2rad(cell_edges(lon))
+    return radius_km**2 * np.outer(np.diff(np.sin(lat_edges)), np.diff(lon_edges))
+
+
 def label_summer(events):
     """Return daily labels and summary rows for a validated Events cube."""
-    lat_edges = np.deg2rad(cell_edges(events.lat))
-    lon_edges = np.deg2rad(cell_edges(events.lon))
-    cell_areas = EARTH_RADIUS_KM**2 * np.outer(np.diff(np.sin(lat_edges)), np.diff(lon_edges))
+    cell_areas = cell_areas_km2(events.lat, events.lon)
     flags = events.heatwave_flag.values
     excess = events.excess_c.values
     ids = np.empty(flags.shape, dtype=np.int32)

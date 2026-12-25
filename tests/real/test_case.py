@@ -2,10 +2,10 @@
 
 import csv
 from itertools import groupby
+from math import fsum
 
 import numpy as np
 import pytest
-
 
 DIMS = ("time", "lat", "lon")
 SUMMER = np.arange(np.datetime64("2022-06-01"), np.datetime64("2022-09-01"))
@@ -91,7 +91,8 @@ def angular_edges(centres):
 
 
 def components(mask):
-    # Traverse edge neighbours from the first remaining cell in latitude-major order.
+    # Independent depth-first search. Change just one coordinate at a time
+    # for four neighbours on a day or six neighbours across a season.
     remaining = set(zip(*np.nonzero(mask)))
     while remaining:
         first = min(remaining)
@@ -99,12 +100,14 @@ def components(mask):
         remaining.remove(first)
         cells = []
         while stack:
-            r, c = stack.pop()
-            cells.append((r, c))
-            for neighbor in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
-                if neighbor in remaining:
-                    remaining.remove(neighbor)
-                    stack.append(neighbor)
+            point = stack.pop()
+            cells.append(point)
+            for axis, value in enumerate(point):
+                for step in (-1, 1):
+                    neighbor = point[:axis] + (value + step,) + point[axis + 1:]
+                    if neighbor in remaining:
+                        remaining.remove(neighbor)
+                        stack.append(neighbor)
         yield tuple(zip(*cells))
 
 
@@ -146,3 +149,72 @@ def test_footprint_labels_summary_and_area(load_output, run_dir):
             daily_sum += float(row["area_km2"])
         assert daily_sum == pytest.approx(areas[hot].sum(), rel=1e-5, abs=1e-6)
     assert [(row["date"], int(row["footprint_id"])) for row in rows] == expected_keys
+
+
+def test_catalogue_against_connected_cell_days(load_output, run_dir):
+    events = load_output("events.nc")
+    output = load_output("catalogue.nc")
+    ids = output.event_id
+    assert output.attrs["contract_version"] == "1"
+    assert output.attrs["connectivity"] == 6
+    assert output.attrs["earth_radius_km"] == pytest.approx(6371.0088)
+    assert ids.attrs["grid_mapping"] == "crs"
+    assert output.crs.attrs["grid_mapping_name"] == "latitude_longitude"
+    assert ids.dims == DIMS and ids.dtype.kind == "i"
+    assert "_FillValue" not in ids.encoding
+    for axis in DIMS:
+        np.testing.assert_array_equal(ids[axis], events[axis])
+
+    with (run_dir / "catalogue.csv").open(encoding="utf-8", newline="") as source:
+        reader = csv.DictReader(source)
+        assert reader.fieldnames == [
+            "event_id", "start", "end", "duration_days", "cell_count", "cell_days",
+            "max_area_km2", "max_area_date", "peak_excess_c", "peak_date", "mean_excess_c",
+            "touches_grid_edge", "touches_season_edge",
+        ]
+        rows = list(reader)
+
+    flags = events.heatwave_flag.values
+    expected = np.where(flags == -1, -1, 0)
+    areas = 6371.0088**2 * np.outer(
+        np.diff(np.sin(angular_edges(events.lat))), np.diff(angular_edges(events.lon)),
+    )
+    # Rebuild the entire raster from flags and measure each component independently.
+    for event_id, (cells, row) in enumerate(zip(components(flags == 1), rows, strict=True), start=1):
+        expected[cells] = event_id
+        days, y, x = map(np.asarray, cells)
+        dates = np.unique(days)
+        # DFS can visit the same set of cells in different orders on tied days.
+        daily = {t: fsum(areas[y[days == t], x[days == t]]) for t in dates}
+        excess = events.excess_c.values[cells]
+        peak_day = days[excess == excess.max()].min()
+        assert int(row["event_id"]) == event_id
+        assert row["start"] == str(SUMMER[dates[0]])
+        assert row["end"] == str(SUMMER[dates[-1]])
+        assert int(row["duration_days"]) == len(dates)
+        assert int(row["cell_count"]) == len(set(zip(y, x)))
+        assert int(row["cell_days"]) == len(days)
+        assert float(row["max_area_km2"]) == pytest.approx(max(daily.values()), rel=1e-5, abs=1e-6)
+        assert row["max_area_date"] == str(SUMMER[max(daily, key=daily.get)])
+        assert float(row["peak_excess_c"]) == pytest.approx(excess.max(), abs=1e-5)
+        assert row["peak_date"] == str(SUMMER[peak_day])
+        assert float(row["mean_excess_c"]) == pytest.approx(excess.mean(), abs=1e-5)
+        grid_edge = (0 in y or 0 in x or flags.shape[1] - 1 in y or flags.shape[2] - 1 in x)
+        assert row["touches_grid_edge"] == str(grid_edge)
+        assert row["touches_season_edge"] == str(0 in days or len(SUMMER) - 1 in days)
+    np.testing.assert_array_equal(ids, expected)
+
+    assert all(row["touches_grid_edge"] == "True" for row in rows)
+    assert [
+        (row["start"], row["end"], int(row["cell_count"]), int(row["cell_days"]),
+         round(float(row["max_area_km2"]), 1), round(float(row["peak_excess_c"]), 2))
+        for row in rows
+    ] == [
+        ("2022-06-04", "2022-06-06", 5, 15, 434.7, 1.67),
+        ("2022-06-11", "2022-06-21", 135, 864, 11699.4, 4.14),
+        ("2022-07-03", "2022-07-05", 19, 57, 1639.8, 2.76),
+        ("2022-07-13", "2022-07-26", 135, 1378, 11699.4, 4.34),
+        ("2022-07-30", "2022-08-01", 1, 3, 86.0, 0.46),
+        ("2022-08-03", "2022-08-06", 59, 192, 5090.9, 2.41),
+        ("2022-08-20", "2022-08-23", 3, 12, 258.1, 0.95),
+    ]
