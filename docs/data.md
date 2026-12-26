@@ -4,7 +4,7 @@ FJ runs the command below and shares the two NetCDF files. If a teammate has alr
 
 ## Use the finished case
 
-The repository includes the finished Milan case in `data/examples/milan/`. It holds both inputs, `events.nc`, `footprints.nc` and `footprints.csv`, so you can open the [case notebook](../notebooks/01_case.ipynb) and run the acceptance tests without a CDS token.
+The repository includes the finished Milan case in `data/examples/milan/`. It holds both inputs, `events.nc`, daily footprints (`footprints.nc` and `footprints.csv`) and the [event catalogue](v1.md#d-event-catalogue) (`catalogue.nc` and `catalogue.csv`). You can open the [case notebook](../notebooks/01_case.ipynb) and run the acceptance tests without a CDS token.
 
 ```bash
 HEATWAVE_RUN_DIR=data/examples/milan python -m pytest -q tests/real/test_case.py

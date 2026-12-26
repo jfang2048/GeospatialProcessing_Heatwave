@@ -1,1 +1,1 @@
-"""Calendar thresholds and cellwise run detection."""
+"""Calendar thresholds, cellwise run detection and seasonal event catalogues."""

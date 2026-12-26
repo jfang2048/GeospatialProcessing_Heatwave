@@ -14,7 +14,7 @@ import xarray as xr
 from matplotlib.patches import Patch
 
 from heatwave._handoff import validate_grid
-from heatwave.footprints.summarize import cell_edges
+from heatwave.footprints.summarize import cell_areas_km2, cell_edges
 
 DEFAULT_CASE = Path("data/processed/milan")
 DEFAULT_OUTPUT = Path("reports/milan")
@@ -22,9 +22,7 @@ DEFAULT_OUTPUT = Path("reports/milan")
 
 def _daily_area(flag, labels, summary_path):
     """Return the observed area and fraction of known cells for every day."""
-    lat = np.deg2rad(cell_edges(flag.lat.values))
-    lon = np.deg2rad(cell_edges(flag.lon.values))
-    weights = labels.attrs["earth_radius_km"] ** 2 * np.outer(np.diff(np.sin(lat)), np.diff(lon))
+    weights = cell_areas_km2(flag.lat, flag.lon, labels.attrs["earth_radius_km"])
     observed = ((flag.values == 1) * weights).sum(axis=(1, 2))
 
     dates = np.datetime_as_string(flag.time.values, unit="D")
