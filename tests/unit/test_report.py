@@ -80,3 +80,22 @@ def test_report_describes_a_season_without_qualifying_cells(report_case):
     finally:
         for figure in plots.values():
             plt.close(figure)
+
+
+def test_date_selection_and_pdf(report_case):
+    folder, _ = report_case
+    output = folder / "print"
+    main(["--run-dir", str(folder), "--output-dir", str(output),
+          "--date", "2022-07-04", "--format", "pdf"])
+    for name in ("area", "temperature", "footprints"):
+        assert (output / f"{name}.pdf").read_bytes().startswith(b"%PDF")
+    with pytest.raises(ValueError, match="outside"):
+        figures(folder, date="2022-08-01")
+
+
+def test_scale_matches_central_parallel():
+    from heatwave._style import scale_bar
+
+    km, fraction = scale_bar(1.5, [45.1, 45.9])
+    assert km == 20
+    assert fraction * 6371.0088 * np.deg2rad(1.5) * np.cos(np.deg2rad(45.5)) == pytest.approx(km)

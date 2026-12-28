@@ -4,14 +4,22 @@
 
 ## Quick start
 
-From the repository root, install the package with Python 3.12 or later. The example runs offline after installation and needs no CDS account.
+From the repository root with Python 3.12 or later, generate the offline demo.
 
 ```bash
-python -m pip install -e '.[report]'
+python -m pip install -e '.[interactive]'
+python -m heatwave.interactive --run-dir data/examples/milan --offline
+```
+
+Open `reports/milan/footprints.html` in a browser. Use **↤** to return to 1 June, **▶** to play and **❚❚** to pause. Drag the slider to compare dates. The bars show daily heatwave area. Hover over the grid for cell values.
+
+### Print figures
+
+```bash
 python -m heatwave.report --run-dir data/examples/milan
 ```
 
-Open `reports/milan/` to see the three plots.
+Open `reports/milan/` for the three 300 dpi PNGs. Add `--format pdf` for vector figures. To map a specific day, add `--date 2022-07-17`.
 
 | File | What to look for |
 | --- | --- |
@@ -19,12 +27,7 @@ Open `reports/milan/` to see the three plots.
 | `area.png` | Total area affected each day within the study grid |
 | `footprints.png` | 19 June 2022, the first day all 135 cells were affected (11,699 km²) |
 
-For interactive plots, run the commands below. The `--offline` option embeds Plotly in each HTML file. Open `temperature.html`, `area.html` or `footprints.html` directly from `reports/milan/`. Use the map slider in `footprints.html` to explore individual days.
-
-```bash
-python -m pip install -e '.[interactive]'
-python -m heatwave.interactive --run-dir data/examples/milan --offline
-```
+Both maps show daily maximum minus local P90. Blue falls below the threshold and red exceeds it. Colours saturate at ±4 °C. Outlines mark qualifying heatwaves. The scale bar applies at the central latitude.
 
 To save a single figure from Python, select it by name.
 
@@ -207,6 +210,9 @@ FJ tests each batch on local `dev`, merges into local `main`, pushes `origin mai
 │       ├── __init__.py                # Initializes the heatwave package.
 │       ├── _labels.py                 # Shared command and file handling for labelled regions.
 │       ├── _handoff.py                # Checks shared NetCDF fields and stages output files.
+│       ├── _style.py                 # Shared map scale, aspect ratio and colours.
+│       ├── milan.json                 # Offline province boundaries, rivers and cities.
+│       ├── playback.js                # Day-by-day controls for the exported map.
 │       ├── interactive.py             # Plotly figures for Jupyter and local HTML reports.
 │       ├── report.py                  # Plots temperatures, affected area and footprints.
 │       ├── events/
@@ -248,6 +254,8 @@ FJ tests each batch on local `dev`, merges into local `main`, pushes `origin mai
 </details>
 
 ## Sources
+
+The [Milan map](src/heatwave/milan.json) uses [Istat 2022 province and metropolitan boundaries](https://www.istat.it/storage/cartografia/confini_amministrativi/generalizzati/Limiti01012022_g.zip) ([CC BY 4.0](https://www.istat.it/note-legali/)), [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 1:10m rivers including the Europe supplement (public domain) and nine [GeoNames](https://www.geonames.org/export/) city points (CC BY). Lines were clipped to the grid edges and simplified at 0.003° in WGS 84. These layers provide geographic context only.
 
 The Milan inputs contain modified Copernicus Climate Change Service information. We converted hourly ERA5-Land temperatures to daily maxima in Celsius. [ERA5-Land ARCO](https://doi.org/10.24381/ee82e357) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [CDS daily pilot](https://doi.org/10.24381/cds.e9c9c792)
 

@@ -195,7 +195,7 @@ def test_catalogue_against_connected_cell_days(load_output, run_dir):
         assert int(row["cell_count"]) == len(set(zip(y, x)))
         assert int(row["cell_days"]) == len(days)
         assert float(row["max_area_km2"]) == pytest.approx(max(daily.values()), rel=1e-5, abs=1e-6)
-        assert row["max_area_date"] == str(SUMMER[max(daily, key=daily.get)])
+        assert row["max_area_date"] == str(SUMMER[max(daily, key=daily.__getitem__)])
         assert float(row["peak_excess_c"]) == pytest.approx(excess.max(), abs=1e-5)
         assert row["peak_date"] == str(SUMMER[peak_day])
         assert float(row["mean_excess_c"]) == pytest.approx(excess.mean(), abs=1e-5)
@@ -218,3 +218,36 @@ def test_catalogue_against_connected_cell_days(load_output, run_dir):
         ("2022-08-03", "2022-08-06", 59, 192, 5090.9, 2.41),
         ("2022-08-20", "2022-08-23", 3, 12, 258.1, 0.95),
     ]
+
+
+def test_milan_maps_keep_geography_fixed(run_dir):
+    import matplotlib.pyplot as plt
+
+    from heatwave import interactive, report
+    from heatwave._style import milan_reference
+
+    data = milan_reference([8.55, 10.05], [45.05, 45.95])
+    assert data is not None
+    assert set(data["rivers"]) == {"Po", "Adda", "Oglio", "Ticino"}
+    assert data["cities"]["Milano"] == [9.18951, 45.46427]
+    assert milan_reference([8.55, 11], [45.05, 45.95]) is None
+    case = report.load_case(run_dir)
+    figure = report.figures(run_dir, date="2022-07-17")
+    try:
+        ax = figure["footprints"].axes[0]
+        assert set(data["cities"]) <= {t.get_text() for t in ax.texts}
+        boundaries, rivers = ax.collections[1:3]
+        assert len(boundaries.get_segments()) == len(data["boundaries"])
+        assert len(rivers.get_segments()) == sum(map(len, data["rivers"].values()))
+    finally:
+        for plot in figure.values():
+            plt.close(plot)
+
+    chart = interactive.footprints(case)
+    assert [t.name for t in chart.data[4:7]] == ["Province", "River", "Cities"]
+    np.testing.assert_allclose(chart.data[-1].y, case.area)
+    assert len(chart.frames) == len(case.dates) == 92
+    for i, frame in enumerate(chart.frames):
+        assert len(frame.data) == 4
+        assert list(frame.data[3].x) == [i, i]
+        assert frame.name == np.datetime_as_string(case.dates[i], unit="D")

@@ -8,12 +8,34 @@ from pathlib import Path
 
 import matplotlib
 import matplotlib.dates as mdates
+import matplotlib.patheffects as effects
 import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
+from matplotlib.collections import LineCollection
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.ticker import MaxNLocator
 
 from heatwave._handoff import validate_grid
+from heatwave._style import (
+    AREA,
+    BOUNDARY,
+    EXCESS_SCALE,
+    GRID,
+    HEATWAVE,
+    INK,
+    LIMIT,
+    MUTED,
+    RIVER,
+    TEMPERATURE,
+    THRESHOLD,
+    UNKNOWN,
+    map_aspect,
+    milan_reference,
+    scale_bar,
+)
 from heatwave.footprints.summarize import cell_areas_km2, cell_edges
 
 DEFAULT_CASE = Path("data/processed/milan")
@@ -39,47 +61,63 @@ def _daily_area(flag, labels, summary_path):
     return np.where(coverage > 0, observed, np.nan), coverage
 
 
+def _timeline(ax, dates, ylabel):
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0, pad=6, labelsize=8, colors=MUTED)
+    ax.set_ylabel(ylabel, fontsize=9, color=INK)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color=GRID, lw=0.6)
+    ax.set_xlim(dates[0] - np.timedelta64(12, "h"), dates[-1] + np.timedelta64(12, "h"))
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]) if len(dates) > 31
+                               else mdates.AutoDateLocator(minticks=3, maxticks=7, interval_multiples=True))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b", tz=UTC))
+
+
 def _temperature(events, latitude, longitude):
     cell = events.sel(lat=latitude, lon=longitude, method="nearest")
     dates = cell.time.values
     hot = cell.heatwave_flag.values == 1
     year = np.datetime_as_string(dates[0], unit="Y")
-    fig, ax = plt.subplots(figsize=(9, 3.5), layout="constrained")
-    ax.plot(dates, cell.tx_c, color="#164c6b", label="Daily maximum")
-    ax.plot(dates, cell.p90_c, "--", color="#ac6a16", label="Local P90")
-    ax.scatter(
-        dates[hot], cell.tx_c.values[hot], s=20, color="#ad3d35", zorder=3, label="Heatwave day",
-    )
-    ax.set(
-        title=f"{year} temperature at {cell.lat.item():.2f}°N, {cell.lon.item():.2f}°E",
-        ylabel="Temperature (°C)", xlabel="UTC date",
-    )
-    ax.margins(x=0)
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b", tz=UTC))
-    ax.grid(axis="y", alpha=0.25)
-    ax.legend(frameon=False)
+    fig, ax = plt.subplots(figsize=(7.1, 2.85), layout="constrained")
+    _timeline(ax, dates, "Temperature (°C)")
+    ax.plot(dates, cell.tx_c, color=TEMPERATURE, lw=1.35, label="Daily maximum")
+    ax.plot(dates, cell.p90_c, "--", color=THRESHOLD, lw=1.15, label="Local P90")
+    ax.scatter(dates[hot], cell.tx_c.values[hot], s=15, color=HEATWAVE, zorder=3,
+               edgecolor="white", linewidth=0.45, label="Heatwave")
+    half = np.timedelta64(12, "h")
+    for day in dates[hot]:
+        ax.axvspan(day - half, day + half, color=HEATWAVE, alpha=0.09, lw=0)
+    ax.set_title(f"{cell.lat.item():.2f}°N  {cell.lon.item():.2f}°E   ·   {year}",
+                 loc="left", fontsize=10, color=INK, weight="bold", pad=12)
+    ax.legend(loc="lower right", bbox_to_anchor=(1, 1.02), ncol=3, frameon=False,
+              fontsize=8, handlelength=1.6, columnspacing=1.1, borderaxespad=0)
     return fig
 
 
 def _area(dates, area, coverage):
     partial = (coverage > 0) & (coverage < 1)
-    fig, (ax, cov) = plt.subplots(
-        2, 1, sharex=True, figsize=(9, 5), height_ratios=[3, 1], layout="constrained",
-    )
-    ax.plot(dates, area, color="#17614f", label="Observed affected area")
-    if partial.any():
-        ax.scatter(
-            dates[partial], area[partial], color="#ac6a16", s=22,
-            label="Partial coverage", zorder=3,
+    if np.all(coverage == 1):
+        fig, ax = plt.subplots(figsize=(7.1, 2.65), layout="constrained")
+    else:
+        fig, (ax, cov) = plt.subplots(
+            2, 1, sharex=True, figsize=(7.1, 3.45), height_ratios=[4, 1], layout="constrained",
         )
+        _timeline(cov, dates, "Known (%)")
+        cov.step(dates, 100 * coverage, where="mid", color=TEMPERATURE, lw=1.2)
+        cov.set(ylim=(-5, 105), yticks=[0, 100])
+    _timeline(ax, dates, "Area (km²)")
+    ax.step(dates, area, where="mid", color=AREA, lw=1.15)
+    ax.bar(dates, area, width=np.timedelta64(1, "D"), color=AREA, alpha=0.22, linewidth=0)
+    ax.set_ylim(bottom=0, top=max(1, ax.get_ylim()[1]))
+    if ax.get_ylim()[1] >= 10:
+        ax.yaxis.set_major_formatter("{x:,.0f}")
+    if partial.any():
+        ax.scatter(dates[partial], area[partial], color=THRESHOLD, s=22,
+                   label="Partial coverage", zorder=3)
+        ax.legend(loc="lower right", bbox_to_anchor=(1, 1), frameon=False, fontsize=8)
     year = np.datetime_as_string(dates[0], unit="Y")
-    ax.set(title=f"{year} daily heatwave area", ylabel="Area (km²)")
-    ax.grid(axis="y", alpha=0.25)
-    ax.legend(frameon=False)
-    cov.plot(dates, 100 * coverage, color="#36586a")
-    cov.set(ylabel="Known cells (%)", xlabel="UTC date", ylim=(-5, 105), yticks=[0, 50, 100])
-    cov.margins(x=0)
-    cov.xaxis.set_major_formatter(mdates.DateFormatter("%d %b", tz=UTC))
+    ax.set_title(f"Heatwave extent   ·   {year}", loc="left", fontsize=10,
+                 color=INK, weight="bold", pad=10)
     return fig
 
 
@@ -101,11 +139,25 @@ def _outline(layer, lon_edges, lat_edges):
     return xs, ys
 
 
-def _peak(events, ids, area, coverage, source):
-    """Map the temperature excess on the peak day and outline each footprint."""
-    fig, ax = plt.subplots(figsize=(7, 5), layout="constrained")
-    positive = area > 0
-    if not positive.any():
+def _reference(ax, data):
+    """Draw the generalized linework under the day-specific perimeter."""
+    ax.add_collection(LineCollection(data["boundaries"], colors=BOUNDARY, linewidths=0.48,
+                                     linestyles=(0, (3, 2)), alpha=0.62, zorder=1.2))
+    rivers = [part for river in data["rivers"].values() for part in river]
+    ax.add_collection(LineCollection(rivers, colors=RIVER, linewidths=0.8, alpha=0.8, zorder=1.4))
+    for city, (lon, lat) in data["cities"].items():
+        major = city == "Milano"
+        ax.scatter(lon, lat, s=17 if major else 9, c=INK, edgecolors="white", lw=0.7, zorder=4)
+        ax.annotate(city, (lon, lat), xytext=(4, 2), textcoords="offset points", color=INK,
+                    fontsize=8 if major else 7, weight="bold" if major else "normal",
+                    path_effects=[effects.withStroke(linewidth=1.8, foreground="white", alpha=0.85)],
+                    zorder=5)
+
+
+def _peak(events, ids, area, coverage, source, date=None):
+    """Map a selected day, defaulting to the earliest peak in affected area."""
+    if date is None and not (area > 0).any():
+        fig, ax = plt.subplots(figsize=(7.1, 5.2))
         message = "No qualifying cells on observed days." if coverage.any() else "All cells are unknown."
         ax.text(0.5, 0.5, message, transform=ax.transAxes, ha="center", va="center")
         ax.set_axis_off()
@@ -113,45 +165,78 @@ def _peak(events, ids, area, coverage, source):
         return fig
 
     # The time axis increases, so argmax uses the earliest day in a tie.
-    peak = int(np.nanargmax(area))
+    if date is None:
+        peak = int(np.nanargmax(area))
+    else:
+        matches = np.flatnonzero(ids.time.values == np.datetime64(date, "D"))
+        if not matches.size:
+            raise ValueError(f"{date} is outside the case dates")
+        peak = int(matches[0])
+    fig = plt.figure(figsize=(7.1, 5.2))
+    ax = fig.add_axes((0.105, 0.16, 0.65, 0.75))
     layer = ids.isel(time=peak).values
     components = np.unique(layer[layer > 0])
     lon_edges, lat_edges = cell_edges(ids.lon.values), cell_edges(ids.lat.values)
     day_events = events.isel(time=peak)
     excess = np.ma.masked_where(layer == -1, day_events.tx_c.values - day_events.p90_c.values)
-    # Centre the colours on zero, where a cell is exactly at its own threshold.
-    limit = max(float(np.abs(excess).max()), 0.5)
-    ax.set_facecolor("#64696f")
-    mesh = ax.pcolormesh(
-        lon_edges, lat_edges, excess, cmap="RdBu_r", vmin=-limit, vmax=limit, shading="flat",
-        edgecolors=(1, 1, 1, 0.35), linewidth=0.25,
-    )
-    fig.colorbar(mesh, ax=ax, label="Excess over local P90 (°C)")
-    ax.plot(*_outline(layer, lon_edges, lat_edges), color="#1f2430", linewidth=1.8, clip_on=False)
-    for component in components:
-        cells = np.argwhere(layer == component)
-        distance = ((cells - cells.mean(axis=0)) ** 2).sum(axis=1)
-        y, x = cells[distance.argmin()]
-        ax.text(
-            ids.lon.values[x], ids.lat.values[y], str(component), ha="center", va="center",
-            fontsize=8, bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 1},
+    cmap = LinearSegmentedColormap.from_list("excess", EXCESS_SCALE, N=513)
+    cmap = cmap.with_extremes(bad=UNKNOWN)
+    mesh = ax.pcolormesh(lon_edges, lat_edges, excess, cmap=cmap, vmin=-LIMIT, vmax=LIMIT,
+                         shading="flat", edgecolors="face", linewidth=0.08)
+    ax.set_aspect(map_aspect(ids.lat.values))
+    ax.set_xlim(lon_edges[0], lon_edges[-1])
+    ax.set_ylim(lat_edges[0], lat_edges[-1])
+    ax.spines[:].set_color(MUTED)
+    ax.tick_params(colors=MUTED, labelsize=8, width=0.6, length=3)
+    for axis, hemispheres in [(ax.xaxis, "WE"), (ax.yaxis, "SN")]:
+        axis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+        axis.set_major_formatter(
+            lambda x, pos, h=hemispheres: f"{abs(x):g}°{h[int(x > 0)]}" if x else "0°"
         )
+    ax.plot(*_outline(layer, lon_edges, lat_edges), color=INK, lw=1.3, clip_on=False)
+    reference = milan_reference(lon_edges, lat_edges)
+    if reference:
+        _reference(ax, reference)
+    elif len(components) > 1:
+        for component in components:
+            cells = np.argwhere(layer == component)
+            y, x = cells[((cells - cells.mean(axis=0)) ** 2).sum(axis=1).argmin()]
+            ax.text(ids.lon.values[x], ids.lat.values[y], str(component), ha="center",
+                    va="center", color=INK, fontsize=7, weight="bold",
+                    bbox={"boxstyle": "circle,pad=0.18", "fc": "white", "ec": "none", "alpha": 0.88})
     day = np.datetime_as_string(ids.time.values[peak], unit="D")
-    count = np.count_nonzero(layer > 0)
-    ax.set(
-        title=f"{day} UTC · {area[peak]:,.1f} km² observed · {coverage[peak]:.1%} known",
-        xlabel="Longitude (°E)", ylabel="Latitude (°N)",
-        aspect=1 / np.cos(np.deg2rad(ids.lat.values.mean())),
-    )
-    ax.legend(
-        handles=[
-            Patch(color="#64696f", label="Unknown"),
-            Patch(facecolor="none", edgecolor="#1f2430", linewidth=1.8,
-                  label=f"Footprints ({count}/{layer.size} cells)"),
-        ],
-        loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, frameon=False,
-    )
-    fig.suptitle(f"Peak daily footprints · {source}", fontsize=11, wrap=True)
+    extent = f"{area[peak]:,.1f} km²" if coverage[peak] else "No data"
+    if 0 < coverage[peak] < 1:
+        extent += f"  ({coverage[peak]:.0%} known)"
+    ax.set_title(f"{day} UTC   ·   {extent}", color=INK, fontsize=11, weight="bold", pad=11)
+    key = fig.add_axes((0.815, 0.36, 0.024, 0.44))
+    bar = fig.colorbar(mesh, cax=key, extend="both", ticks=range(-LIMIT, LIMIT + 1))
+    bar.outline.set_visible(False)
+    key.tick_params(labelsize=8, colors=INK, length=2, width=0.5)
+    key.set_title("Tmax − P90 (°C)", color=INK, fontsize=8, pad=14)
+    handles = [Patch(fc="none", ec=INK, lw=1.3, label="Footprint")]
+    if reference:
+        handles.extend([Line2D([], [], color=BOUNDARY, lw=0.6, ls="--", label="Province"),
+                        Line2D([], [], color=RIVER, lw=0.9, label="River")])
+    if np.any(layer == -1):
+        handles.append(Patch(fc=UNKNOWN, label="No data"))
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.79, 0.34),
+               frameon=False, fontsize=8, handlelength=1.3, labelcolor=INK)
+    # North is up. Keep marginal elements outside the measured grid.
+    key.annotate("", xy=(0.5, -0.62), xytext=(0.5, -0.83), xycoords="axes fraction",
+                 arrowprops={"arrowstyle": "-|>", "color": INK, "lw": 1.2}, annotation_clip=False)
+    key.text(0.5, -0.61, "N", transform=key.transAxes, ha="center", fontsize=8, color=INK)
+    km, fraction = scale_bar(np.ptp(lon_edges), ids.lat.values)
+    for part, colour in enumerate([INK, "white"]):
+        ax.add_patch(plt.Rectangle((part * fraction / 2, -0.13), fraction / 2, 0.012,
+                     transform=ax.transAxes, fc=colour, ec=INK, lw=0.65, clip_on=False))
+    ax.text(fraction + 0.02, -0.124, f"{km:g} km", transform=ax.transAxes,
+            va="center", color=INK, fontsize=8)
+    if reference:
+        fig.text(0.755, 0.033, "Istat 2022   ·   Natural Earth   ·   GeoNames",
+                 ha="right", color=MUTED, fontsize=6.5)
+    fig.text(0.755, 0.067, f"{source.split(',')[0]}   ·   WGS 84",
+            ha="right", va="center", color=MUTED, fontsize=7)
     return fig
 
 
@@ -191,13 +276,14 @@ def load_case(run_dir=DEFAULT_CASE):
     return Case(events, ids, area, coverage, target.attrs["source"])
 
 
-def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2):
+def figures(run_dir=DEFAULT_CASE, *, latitude=45.5, longitude=9.2, date=None):
     """Read a v1 case and return named figures for the selected grid cell and full area."""
     case = load_case(run_dir)
+    footprint = _peak(case.events, case.ids, case.area, case.coverage, case.source, date)
     return {
         "temperature": _temperature(case.events, latitude, longitude),
         "area": _area(case.dates, case.area, case.coverage),
-        "footprints": _peak(case.events, case.ids, case.area, case.coverage, case.source),
+        "footprints": footprint,
     }
 
 
@@ -205,14 +291,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, default=DEFAULT_CASE)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--date", help="Map a UTC day (YYYY-MM-DD) instead of the earliest peak")
+    parser.add_argument("--format", choices=["png", "pdf"], default="png")
     args = parser.parse_args(argv)
     matplotlib.use("Agg")
     try:
-        plots = figures(args.run_dir)
+        plots = figures(args.run_dir, date=args.date)
         args.output_dir.mkdir(parents=True, exist_ok=True)
         for name, fig in plots.items():
-            output = args.output_dir / f"{name}.png"
-            fig.savefig(output, dpi=180)
+            output = args.output_dir / f"{name}.{args.format}"
+            with matplotlib.rc_context({"pdf.fonttype": 42}):
+                fig.savefig(output, dpi=300)
             plt.close(fig)
             print(output)
     except (AssertionError, KeyError, OSError, ValueError) as error:

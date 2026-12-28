@@ -33,3 +33,6 @@ dev = [
     "ipykernel>=7.4.0",
     "nbconvert>=7.18.0",
 ]
+
+[tool.setuptools.package-data]
+heatwave = ["milan.json", "playback.js"]

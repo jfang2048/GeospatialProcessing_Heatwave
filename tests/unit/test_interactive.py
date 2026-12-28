@@ -72,3 +72,26 @@ def test_html_export(report_case, capsys):
     html = (output / "footprints.html").read_text(encoding="utf-8")
     assert "cdn.plot.ly" in html and "2022-07-03" in html
     assert capsys.readouterr().out.count(".html") == 3
+
+
+def test_same_map_colours_across_dates_and_exports(report_case):
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_hex
+
+    from heatwave import report
+
+    folder, _ = report_case
+    plots = report.figures(folder, date="2022-07-04")
+    try:
+        ax = plots["footprints"].axes[0]
+        assert "2022-07-04 UTC" in ax.get_title()
+        mesh = ax.collections[0]
+        for frame in figures(folder)["footprints"].frames:
+            heat = frame.data[1]
+            assert (heat.zmin, heat.zmax) == mesh.get_clim() == (-4, 4)
+            assert heat.zsmooth is False
+            for position, colour in heat.colorscale:
+                assert to_hex(mesh.cmap(float(position))) == colour
+    finally:
+        for plot in plots.values():
+            plt.close(plot)
