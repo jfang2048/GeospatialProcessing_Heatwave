@@ -14,4 +14,3 @@ build/
 dist/
 .pytest_cache/
 .ipynb_checkpoints/
-/site/

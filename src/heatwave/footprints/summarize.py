@@ -1,16 +1,14 @@
 """Label edge-connected heatwave cells and measure their area on each UTC day."""
 
-import argparse
-import csv
 import sys
-from pathlib import Path
 
 import numpy as np
 import xarray as xr
 from numpy.typing import ArrayLike
 from scipy import ndimage
 
-from heatwave._handoff import add_crs, publish_outputs, validate_grid
+from heatwave._handoff import add_crs, validate_grid
+from heatwave._labels import label_command, write_labels
 
 EARTH_RADIUS_KM = 6371.0088
 DIMS = ("time", "lat", "lon")
@@ -108,38 +106,25 @@ def label_summer(events):
     return add_crs(labels), rows
 
 
+def _validated_summer(events):
+    validate_events(events)
+    return label_summer(events)
+
+
 def summarize(events_path, labels_path, summary_path):
     """Read a v1 Events season and write its label NetCDF and component CSV.
 
     Reject an invalid Events cube or overlapping file paths. Publish both
     products to fresh destinations only after their contents are complete.
     """
-    paths = (events_path, labels_path, summary_path)
-    if len({Path(path).resolve() for path in paths}) != len(paths):
-        raise ValueError("events, labels and summary paths must be distinct")
-    with xr.open_dataset(events_path) as events:
-        validate_events(events)
-        labels, rows = label_summer(events)
-        with publish_outputs((labels_path, summary_path)) as (label_temp, summary_temp):
-            labels.to_netcdf(label_temp, engine="scipy", encoding={"footprint_id": {"_FillValue": None}})
-            with summary_temp.open("w", encoding="utf-8", newline="") as file:
-                writer = csv.writer(file, lineterminator="\n")
-                writer.writerow(COLUMNS)
-                writer.writerows(rows)
+    write_labels(
+        events_path, labels_path, summary_path,
+        compute=_validated_summer, id_field="footprint_id", columns=COLUMNS,
+    )
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--events", required=True, type=Path, help="v1 daily Events NetCDF")
-    parser.add_argument("--labels-out", required=True, type=Path, help="new daily label NetCDF")
-    parser.add_argument("--summary-out", required=True, type=Path, help="new component summary CSV")
-    args = parser.parse_args(argv)
-    try:
-        summarize(args.events, args.labels_out, args.summary_out)
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
-        print(f"{args.events}: {exc}", file=sys.stderr)
-        return 1
-    return 0
+    return label_command(summarize, __doc__, argv)
 
 
 if __name__ == "__main__":

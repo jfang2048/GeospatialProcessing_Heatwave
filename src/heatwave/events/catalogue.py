@@ -1,7 +1,5 @@
 """Link overlapping daily heatwave regions into events across a summer."""
 
-import argparse
-import csv
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -10,7 +8,8 @@ import numpy as np
 import xarray as xr
 from scipy import ndimage
 
-from heatwave._handoff import add_crs, publish_outputs
+from heatwave._handoff import add_crs
+from heatwave._labels import label_command, write_labels
 from heatwave.footprints.summarize import (
     DIMS,
     EARTH_RADIUS_KM,
@@ -115,39 +114,14 @@ def catalogue(events_path: str | Path, labels_path: str | Path, summary_path: st
         ValueError: If paths overlap or the input is invalid.
         FileExistsError: If an output already exists.
     """
-    paths = (events_path, labels_path, summary_path)
-    if len({Path(path).resolve() for path in paths}) != len(paths):
-        raise ValueError("events, labels and summary paths must be distinct")
-    with xr.open_dataset(events_path) as events:
-        labels, rows = label_events(events)
-        with publish_outputs((labels_path, summary_path)) as (label_temp, summary_temp):
-            labels.to_netcdf(label_temp, engine="scipy", encoding={"event_id": {"_FillValue": None}})
-            with summary_temp.open("w", encoding="utf-8", newline="") as file:
-                writer = csv.writer(file, lineterminator="\n")
-                writer.writerow(EventRow._fields)
-                writer.writerows(rows)
+    write_labels(
+        events_path, labels_path, summary_path,
+        compute=label_events, id_field="event_id", columns=EventRow._fields,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the catalogue command.
-
-    Args:
-        argv: Command-line arguments, defaulting to the process arguments.
-
-    Returns:
-        Zero on success or one on a processing error.
-    """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--events", required=True, type=Path, help="v1 daily Events NetCDF")
-    parser.add_argument("--labels-out", required=True, type=Path, help="new seasonal label NetCDF")
-    parser.add_argument("--summary-out", required=True, type=Path, help="new event summary CSV")
-    args = parser.parse_args(argv)
-    try:
-        catalogue(args.events, args.labels_out, args.summary_out)
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
-        print(f"{args.events}: {exc}", file=sys.stderr)
-        return 1
-    return 0
+    return label_command(catalogue, __doc__, argv)
 
 
 if __name__ == "__main__":

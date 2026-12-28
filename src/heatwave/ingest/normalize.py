@@ -15,7 +15,7 @@ from heatwave.ingest.requests import DATASET, DATASET_DOI, request_plan
 
 
 def normalize(cache_dir, baseline_out, target_out):
-    """Publish baseline and target cubes from the complete cache specified in docs/v1.md.
+    """Publish baseline and target cubes from the complete cache specified in the README.
 
     Reject missing or misaligned partitions before publishing either cube.
     Both outputs preserve the WGS 84 grid, UTC dates and provider mask.
